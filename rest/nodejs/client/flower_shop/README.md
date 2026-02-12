@@ -59,3 +59,15 @@ npm run start -- \
 
 스크립트는 CSV 데이터를 시드하고, Node 서버를 시작한 뒤 클라이언트를 실행하며,
 상호작용 로그를 `/tmp/ucp_test/happy_path_dialog.md`에 기록합니다.
+
+## 웹 대시보드 (React)
+
+버튼으로 각 액션을 실행하고, 상태/로그/응답 JSON을 확인하려면:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+기본 API는 `http://localhost:8182`이며, 화면 상단 입력에서 변경할 수 있습니다.

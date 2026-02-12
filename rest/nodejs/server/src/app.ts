@@ -23,6 +23,27 @@ import type { CheckoutService } from './domain/services/checkout-service.js';
 export function createApp(env: ServerEnv, checkoutService: CheckoutService): express.Express {
   const app = express();
 
+  app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      [
+        'Content-Type',
+        'UCP-Agent',
+        'Idempotency-Key',
+        'request-signature',
+        'request-id',
+        'Simulation-Secret',
+      ].join(', '),
+    );
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json());
   app.use((req, _res, next) => {
     // Keep scaffold logging minimal and deterministic.
