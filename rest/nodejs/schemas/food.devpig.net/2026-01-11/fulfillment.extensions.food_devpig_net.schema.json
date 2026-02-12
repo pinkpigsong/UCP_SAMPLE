@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://food.devpig.net/ucp/schemas/2026-01-11/fulfillment.extensions.food_devpig_net.schema.json",
+  "title": "food.devpig.net fulfillment extension",
+  "description": "Food delivery execution fields to be attached to UCP fulfillment payloads.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "food_devpig_net": {
+      "$ref": "#/$defs/FoodFulfillmentExtension"
+    }
+  },
+  "$defs": {
+    "FoodFulfillmentExtension": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dispatch_mode": {
+          "type": "string",
+          "enum": [
+            "managed",
+            "third_party",
+            "hybrid"
+          ]
+        },
+        "courier": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "phone": {
+              "type": "string"
+            },
+            "vehicle_type": {
+              "type": "string",
+              "enum": [
+                "bike",
+                "motorcycle",
+                "car",
+                "walk"
+              ]
+            }
+          }
+        },
+        "eta": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "promised_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "lower_bound": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "upper_bound": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "last_calculated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "dropoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "instruction": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "gate_code": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "leave_at_door": {
+              "type": "boolean"
+            }
+          }
+        },
+        "pickup": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ready_in_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pickup_code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          }
+        },
+        "tracking": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "share_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "live_location_url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "routing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "distance_meters": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "traffic_level": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            }
+          }
+        },
+        "proof_of_delivery": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "photo_required": {
+              "type": "boolean"
+            },
+            "pin_required": {
+              "type": "boolean"
+            },
+            "otp_length": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 10
+            }
+          }
+        },
+        "sla": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "breached": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 120
+            }
+          }
+        }
+      }
+    }
+  }
+}

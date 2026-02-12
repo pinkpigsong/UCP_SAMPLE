@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://food.devpig.net/ucp/schemas/2026-01-11/webhook.food_devpig_net.order_updated.schema.json",
+  "title": "food.devpig.net order updated webhook",
+  "description": "Webhook envelope schema used when publishing order updates to platforms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_type",
+    "checkout_id",
+    "order_id",
+    "occurred_at",
+    "event"
+  ],
+  "properties": {
+    "event_type": {
+      "type": "string",
+      "const": "food.devpig.net.order.updated"
+    },
+    "checkout_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "order_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "event": {
+      "$ref": "https://food.devpig.net/ucp/schemas/2026-01-11/order.event.food_devpig_net.schema.json"
+    },
+    "signature": {
+      "type": "string",
+      "description": "Optional detached signature value for verification."
+    }
+  }
+}

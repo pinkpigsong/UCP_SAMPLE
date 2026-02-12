@@ -54,6 +54,26 @@ export function createDiscoveryRouter(serverVersion: string, port: number): Rout
             schema: 'https://ucp.dev/schemas/shopping/fulfillment.json',
             extends: 'dev.ucp.shopping.checkout',
           },
+          {
+            name: 'food.devpig.net.delivery',
+            version: serverVersion,
+            spec: 'https://food.devpig.net/ucp/specs/food-delivery',
+            schema:
+              'https://food.devpig.net/ucp/schemas/2026-01-11/capability.food_delivery.schema.json',
+            extends: 'dev.ucp.shopping.fulfillment',
+            config: {
+              tenant_id: 'devpig-prod',
+              default_currency: 'KRW',
+              supported_order_types: ['delivery', 'pickup'],
+              supports_scheduled_order: true,
+              dispatch: {
+                mode: 'hybrid',
+              },
+              webhook: {
+                url: 'https://platform.example.com/ucp/webhooks/order',
+              },
+            },
+          },
         ],
       },
       payment: {

@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://food.devpig.net/ucp/schemas/2026-01-11/checkout.extensions.food_devpig_net.schema.json",
+  "title": "food.devpig.net checkout extension",
+  "description": "Food ordering extension fields to be attached to UCP checkout payloads.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "food_devpig_net": {
+      "$ref": "#/$defs/FoodCheckoutExtension"
+    }
+  },
+  "$defs": {
+    "FoodCheckoutExtension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenant",
+        "store",
+        "order"
+      ],
+      "properties": {
+        "tenant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "channel"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "channel": {
+              "type": "string",
+              "enum": [
+                "ios",
+                "android",
+                "web",
+                "pos",
+                "api"
+              ]
+            },
+            "franchise_id": {
+              "type": "string"
+            }
+          }
+        },
+        "store": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1
+            },
+            "service_zone_id": {
+              "type": "string"
+            }
+          }
+        },
+        "order": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "placed_at"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "delivery",
+                "pickup",
+                "dine_in"
+              ]
+            },
+            "placed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "scheduled_for": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "table_number": {
+              "type": "string"
+            }
+          }
+        },
+        "buyer_preferences": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "contactless_dropoff": {
+              "type": "boolean"
+            },
+            "needs_cutlery": {
+              "type": "boolean"
+            },
+            "ring_doorbell": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "delivery_note": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        },
+        "pricing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "small_order_fee": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "service_fee": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tip_amount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "commission_bps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "trace": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cart_session_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "correlation_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

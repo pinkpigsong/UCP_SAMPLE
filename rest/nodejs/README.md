@@ -23,6 +23,7 @@ UCP REST 계약을 유지하면서 Python 레퍼런스 샘플을 현대적인 Ja
 - `server/`: Express 기반 UCP 머천트 서버 스캐폴드
 - `client/flower_shop/`: Node.js 해피패스 클라이언트 스크립트
 - `test_data/flower_shop/`: Python 샘플 기준 CSV 테스트 데이터
+- `schemas/food.devpig.net/`: `food.devpig.net` 도메인 엔터프라이즈 확장 스키마
 
 ## 고정된 HTTP 계약
 
@@ -112,4 +113,5 @@ cd rest/nodejs/client/flower_shop
 
 - `@ucp-js/sdk`를 단일 모델/스키마 기준으로 사용합니다.
 - 경계 검증은 SDK 기반 Zod 스키마를 사용합니다.
+- 음식 주문/배달 도메인 확장은 `schemas/food.devpig.net/2026-01-11/`을 기준으로 합니다.
 - 현재 단계는 완전한 프로덕션 동작보다 아키텍처 명확성을 우선합니다.

@@ -19,6 +19,7 @@ import type { InventoryRepository } from '../repositories/inventory-repository.j
 import type { OrderRepository } from '../repositories/order-repository.js';
 import type { RequestLogRepository } from '../repositories/request-log-repository.js';
 import { DomainError } from './domain-error.js';
+import { FoodDevpigSchemaValidator } from './food-devpig-schema-validator.js';
 import { FulfillmentService } from './fulfillment-service.js';
 
 const require = createRequire(import.meta.url);
@@ -58,9 +59,11 @@ export class CheckoutService {
     private readonly idempotencyRepository: IdempotencyRepository,
     private readonly requestLogRepository: RequestLogRepository,
     private readonly fulfillmentService: FulfillmentService,
+    private readonly foodDevpigSchemaValidator: FoodDevpigSchemaValidator = new FoodDevpigSchemaValidator(),
   ) {}
 
   async createCheckout(rawBody: unknown, context: ServiceContext): Promise<ServiceResult> {
+    this.foodDevpigSchemaValidator.validateCheckoutRequest(rawBody);
     const request = ExtendedCheckoutCreateRequestSchema.parse(rawBody);
     const replay = this.readIdempotency(context.idempotencyKey, request);
     if (replay) {
@@ -89,7 +92,15 @@ export class CheckoutService {
       links: [],
       ucp: (request as Record<string, unknown>).ucp ?? {
         version: '2026-01-11',
-        capabilities: [],
+        capabilities: [
+          {
+            name: 'food.devpig.net.delivery',
+            version: '2026-01-11',
+            extends: 'dev.ucp.shopping.fulfillment',
+            schema:
+              'https://food.devpig.net/ucp/schemas/2026-01-11/capability.food_delivery.schema.json',
+          },
+        ],
       },
       fulfillment: this.fulfillmentService.enrichFulfillment(
         request.fulfillment as unknown as Record<string, unknown> | undefined,
@@ -136,6 +147,7 @@ export class CheckoutService {
     rawBody: unknown,
     context: ServiceContext,
   ): Promise<ServiceResult> {
+    this.foodDevpigSchemaValidator.validateCheckoutRequest(rawBody);
     const request = ExtendedCheckoutUpdateRequestSchema.parse(rawBody);
     const replay = this.readIdempotency(context.idempotencyKey, request);
     if (replay) {
@@ -357,6 +369,7 @@ export class CheckoutService {
     rawBody: unknown,
     context: ServiceContext,
   ): Promise<ServiceResult> {
+    this.foodDevpigSchemaValidator.validateOrderUpdateRequest(rawBody);
     const parsed = OrderSchema.parse(rawBody);
 
     this.requestLogRepository.save({
