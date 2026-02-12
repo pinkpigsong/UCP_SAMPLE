@@ -8,42 +8,42 @@
        http://www.apache.org/licenses/LICENSE-2.0
 -->
 
-# Flower Shop Happy Path Client (Node.js)
+# Flower Shop 해피패스 클라이언트 (Node.js)
 
-This sample mirrors the Python `flower_shop` happy-path client in Node.js with
-TypeScript and `@ucp-js/sdk` schemas.
+이 샘플은 Python `flower_shop` 해피패스 클라이언트를
+TypeScript와 `@ucp-js/sdk` 스키마 기반으로 Node.js에 맞게 구성한 것입니다.
 
-## Scope
+## 범위
 
-The client runs the same contract-focused flow:
+클라이언트는 동일한 계약 중심 흐름을 실행합니다.
 
 1. Discovery
-2. Create checkout
-3. Add item
-4. Apply discount
-5. Trigger fulfillment
-6. Select destination
-7. Select option
-8. Complete checkout
+2. 체크아웃 생성
+3. 상품 추가
+4. 할인 적용
+5. fulfillment 생성 트리거
+6. 배송지 선택
+7. 배송 옵션 선택
+8. 체크아웃 완료
 
-## Prerequisites
+## 사전 요구사항
 
 - Node.js 20+
-- A running UCP Node.js server (default `http://localhost:8182`)
+- 실행 중인 UCP Node.js 서버 (기본값 `http://localhost:8182`)
 
-## Install
+## 설치
 
 ```bash
 npm install
 ```
 
-## Run
+## 실행
 
 ```bash
 npm run start -- --server_url=http://localhost:8182
 ```
 
-## Export Request/Response Dialog
+## 요청/응답 대화 로그 내보내기
 
 ```bash
 npm run start -- \
@@ -51,11 +51,11 @@ npm run start -- \
   --export_requests_to=/tmp/ucp_test/happy_path_dialog.md
 ```
 
-## Automated Demo
+## 자동 데모 실행
 
 ```bash
 ./extract_json_dialog.sh
 ```
 
-The script seeds CSV data, starts the Node server, runs the client, and writes
-an interaction log to `/tmp/ucp_test/happy_path_dialog.md`.
+스크립트는 CSV 데이터를 시드하고, Node 서버를 시작한 뒤 클라이언트를 실행하며,
+상호작용 로그를 `/tmp/ucp_test/happy_path_dialog.md`에 기록합니다.

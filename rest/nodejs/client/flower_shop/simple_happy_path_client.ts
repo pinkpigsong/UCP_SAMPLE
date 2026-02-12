@@ -10,16 +10,36 @@
 
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 
-import {
+const require = createRequire(import.meta.url);
+const sdk = require('@ucp-js/sdk') as typeof import('@ucp-js/sdk');
+const {
   ExtendedCheckoutCreateRequestSchema,
   ExtendedCheckoutUpdateRequestSchema,
   PaymentDataSchema,
-} from '@ucp-js/sdk';
+} = sdk;
 
 interface CliOptions {
   serverUrl: string;
   exportPath?: string;
+}
+
+function normalizePayment(payment: unknown): Record<string, unknown> {
+  const base = ((payment as Record<string, unknown> | undefined) ?? {}) as Record<
+    string,
+    unknown
+  >;
+
+  const normalized: Record<string, unknown> = {
+    ...base,
+  };
+
+  if (normalized.selected_instrument_id == null) {
+    delete normalized.selected_instrument_id;
+  }
+
+  return normalized;
 }
 
 function parseCli(argv: string[]): CliOptions {
@@ -176,7 +196,6 @@ async function main(): Promise<void> {
     payment: {
       handlers,
       instruments: [],
-      selected_instrument_id: null,
     },
     buyer: {
       full_name: 'John Doe',
@@ -216,7 +235,7 @@ async function main(): Promise<void> {
   const updatePayload = ExtendedCheckoutUpdateRequestSchema.parse({
     id: checkoutId,
     currency: 'USD',
-    payment: createResult.body.payment,
+    payment: normalizePayment(createResult.body.payment),
     line_items: [
       {
         id: line1.id,

@@ -8,35 +8,35 @@
        http://www.apache.org/licenses/LICENSE-2.0
 -->
 
-# UCP Node.js Server (Express Scaffold)
+# UCP Node.js 서버 (Express 스캐폴드)
 
-This package provides an Express + TypeScript ESM scaffold that preserves the
-UCP shopping REST contract while modernizing internal architecture into:
+이 패키지는 UCP 쇼핑 REST 계약을 유지하면서 내부 구조를 현대화한
+Express + TypeScript ESM 스캐폴드를 제공합니다.
 
 - `http/routes`
 - `domain/services`
 - `domain/repositories`
 - `infra/sqlite`
 
-## Install
+## 설치
 
 ```bash
 npm install
 ```
 
-## Seed CSV Data
+## CSV 데이터 시드
 
 ```bash
 npm run import:csv -- --data_dir=../test_data/flower_shop
 ```
 
-## Run
+## 실행
 
 ```bash
 PORT=8182 npm run dev
 ```
 
-## Environment Variables
+## 환경 변수
 
 - `PORT`
 - `PRODUCTS_DB_PATH`
@@ -44,7 +44,7 @@ PORT=8182 npm run dev
 - `SIMULATION_SECRET`
 - `UCP_SERVER_VERSION`
 
-## Endpoints
+## 엔드포인트
 
 - `GET /.well-known/ucp`
 - `POST /checkout-sessions`
@@ -56,7 +56,7 @@ PORT=8182 npm run dev
 - `PUT /orders/:id`
 - `POST /testing/simulate-shipping/:id`
 
-## Notes
+## 참고
 
-This stage prioritizes architecture and contract stabilization. Full behavior
-parity and conformance pass are planned as follow-up work.
+현재 단계는 아키텍처 정리와 계약 고정을 우선합니다.
+전체 동작 동등성(parity) 및 conformance 통과는 후속 작업으로 계획되어 있습니다.

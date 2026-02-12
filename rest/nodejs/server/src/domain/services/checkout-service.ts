@@ -9,14 +9,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-
-import {
-  CheckoutResponseStatusSchema,
-  ExtendedCheckoutCreateRequestSchema,
-  ExtendedCheckoutUpdateRequestSchema,
-  OrderSchema,
-  PaymentDataSchema,
-} from '@ucp-js/sdk';
+import { createRequire } from 'node:module';
 import { z } from 'zod';
 
 import type { CatalogRepository } from '../repositories/catalog-repository.js';
@@ -27,6 +20,16 @@ import type { OrderRepository } from '../repositories/order-repository.js';
 import type { RequestLogRepository } from '../repositories/request-log-repository.js';
 import { DomainError } from './domain-error.js';
 import { FulfillmentService } from './fulfillment-service.js';
+
+const require = createRequire(import.meta.url);
+const sdk = require('@ucp-js/sdk') as typeof import('@ucp-js/sdk');
+const {
+  CheckoutResponseStatusSchema,
+  ExtendedCheckoutCreateRequestSchema,
+  ExtendedCheckoutUpdateRequestSchema,
+  OrderSchema,
+  PaymentDataSchema,
+} = sdk;
 
 const CompleteCheckoutRequestSchema = z
   .object({
@@ -566,12 +569,10 @@ export class CheckoutService {
     action: 'update' | 'cancel' = 'update',
   ): void {
     const status = String(checkout.status ?? '');
-    const finalStatuses = new Set([
-      CheckoutResponseStatusSchema.enum.completed,
-      CheckoutResponseStatusSchema.enum.canceled,
-    ]);
-
-    if (finalStatuses.has(status as z.infer<typeof CheckoutResponseStatusSchema>)) {
+    if (
+      status === CheckoutResponseStatusSchema.enum.completed ||
+      status === CheckoutResponseStatusSchema.enum.canceled
+    ) {
       const verb = action === 'cancel' ? 'cancel' : 'update';
       throw new DomainError(409, 'checkout_not_mutable', `Cannot ${verb} a ${status} checkout session`);
     }

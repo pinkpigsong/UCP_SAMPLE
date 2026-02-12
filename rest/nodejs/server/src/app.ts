@@ -9,7 +9,6 @@
  */
 
 import express from 'express';
-import pinoHttp from 'pino-http';
 import { ZodError } from 'zod';
 
 import type { ServerEnv } from './config/env.js';
@@ -25,12 +24,12 @@ export function createApp(env: ServerEnv, checkoutService: CheckoutService): exp
   const app = express();
 
   app.use(express.json());
-  app.use(
-    pinoHttp({
-      quietReqLogger: true,
-      level: 'info',
-    }),
-  );
+  app.use((req, _res, next) => {
+    // Keep scaffold logging minimal and deterministic.
+    // eslint-disable-next-line no-console
+    console.log(`${req.method} ${req.originalUrl}`);
+    next();
+  });
 
   app.use(createDiscoveryRouter(env.serverVersion, env.port));
   app.use(createCheckoutRouter(checkoutService));

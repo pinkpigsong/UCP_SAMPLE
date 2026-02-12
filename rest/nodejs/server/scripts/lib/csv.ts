@@ -52,7 +52,7 @@ export function readCsv(filePath: string): Array<Record<string, string>> {
     return [];
   }
 
-  const headers = parseLine(lines[0]);
+  const headers = parseLine(lines[0]!);
   return lines.slice(1).map((line) => {
     const row = parseLine(line);
     const mapped: Record<string, string> = {};
