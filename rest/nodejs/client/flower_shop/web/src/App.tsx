@@ -21,6 +21,7 @@ interface ActivityEntry {
   status: number;
   ok: boolean;
   note: string;
+  detail: JsonValue;
 }
 
 interface DashboardAction {
@@ -31,8 +32,225 @@ interface DashboardAction {
   onClick: () => Promise<void>;
 }
 
+interface DynamicPerspective {
+  title: string;
+  description: string;
+  visual: string;
+}
+
+interface DynamicScene {
+  step: string;
+  customer: DynamicPerspective;
+  merchant: DynamicPerspective;
+}
+
+interface DomainCapability {
+  name: string;
+  version: string;
+  extends: string;
+  spec: string;
+  schema: string;
+}
+
 const DEFAULT_API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8182';
+const DEFAULT_SIMULATION_SECRET = 'super-secret-sim-key';
+const DEFAULT_CAPABILITY_DOMAIN = 'food.devpig.net';
+
+const DEFAULT_SCENE: DynamicScene = {
+  step: '대시보드 준비 상태',
+  customer: {
+    title: '주문 준비',
+    description:
+      '고객은 아직 주문을 시작하지 않았습니다. Discovery부터 실행해 결제/배송 가능 정보를 먼저 확인합니다.',
+    visual: '🧭',
+  },
+  merchant: {
+    title: '연결 대기',
+    description:
+      '상점 시스템은 호출 대기 상태입니다. API 엔드포인트와 환경값이 정상인지부터 점검할 수 있습니다.',
+    visual: '🏬',
+  },
+};
+
+const SCENE_BY_ACTION_ID: Record<string, DynamicScene> = {
+  discover: {
+    step: '1) Discovery',
+    customer: {
+      title: '결제/주문 가능 여부 확인',
+      description:
+        '고객은 어떤 결제 핸들러와 주문 capability가 열려 있는지 확인합니다. 서비스 신뢰도를 판단하는 첫 단계입니다.',
+      visual: '🔎',
+    },
+    merchant: {
+      title: '서비스 메타데이터 노출',
+      description:
+        '상점은 `.well-known/ucp`로 capability, 스키마 버전, 결제 핸들러 구성을 노출해 플랫폼과 계약을 맞춥니다.',
+      visual: '🧾',
+    },
+  },
+  create: {
+    step: '2) Create Checkout',
+    customer: {
+      title: '첫 장바구니 생성',
+      description:
+        '고객이 첫 상품을 담아 체크아웃 세션을 생성합니다. 이제 주문은 서버의 추적 가능한 상태가 됩니다.',
+      visual: '🛒',
+    },
+    merchant: {
+      title: '체크아웃 세션 발급',
+      description:
+        '상점은 checkout ID를 발급하고 기본 totals를 계산해 이후 업데이트/결제/취소 흐름의 기준점을 만듭니다.',
+      visual: '🧩',
+    },
+  },
+  'add-items': {
+    step: '3) Add Items',
+    customer: {
+      title: '상품 추가/수량 조정',
+      description:
+        '고객은 장바구니를 수정하며 원하는 구성으로 주문을 구체화합니다.',
+      visual: '📦',
+    },
+    merchant: {
+      title: '재고/금액 재계산',
+      description:
+        '상점은 라인아이템을 다시 계산하고 재고 가능 여부를 검증해 유효한 주문 상태를 유지합니다.',
+      visual: '📊',
+    },
+  },
+  discount: {
+    step: '4) Apply Discount',
+    customer: {
+      title: '쿠폰/할인 적용',
+      description:
+        '고객은 할인 코드를 넣어 결제 금액을 낮추고, 즉시 총액 변화를 확인합니다.',
+      visual: '🏷️',
+    },
+    merchant: {
+      title: '정책 기반 할인 계산',
+      description:
+        '상점은 할인 정책을 검증하고 subtotal/discount/total을 일관된 규칙으로 다시 계산합니다.',
+      visual: '💰',
+    },
+  },
+  'fulfillment-trigger': {
+    step: '5) Trigger Fulfillment',
+    customer: {
+      title: '배송 방식 선택 시작',
+      description:
+        '고객은 수령 방식(배달/픽업 등)을 선택할 수 있는 단계로 진입합니다.',
+      visual: '🚚',
+    },
+    merchant: {
+      title: '이행 옵션 생성',
+      description:
+        '상점은 목적지/옵션 그룹을 구성해 고객이 실제 가능한 배송 선택지를 고를 수 있게 준비합니다.',
+      visual: '🗺️',
+    },
+  },
+  destination: {
+    step: '6) Select Destination',
+    customer: {
+      title: '수령지 확정',
+      description:
+        '고객이 배송지를 선택해 실제 비용/도착 가능 시간이 반영될 준비를 합니다.',
+      visual: '📍',
+    },
+    merchant: {
+      title: '배송지 유효성 검증',
+      description:
+        '상점은 선택된 destination을 기준으로 요금/가용성/정책을 검증합니다.',
+      visual: '✅',
+    },
+  },
+  option: {
+    step: '7) Select Option',
+    customer: {
+      title: '배송 옵션 결정',
+      description:
+        '고객이 일반/빠른배송 등 옵션을 선택하고 최종 결제 전 가격을 확정합니다.',
+      visual: '⚡',
+    },
+    merchant: {
+      title: '배송비/ETA 반영',
+      description:
+        '상점은 선택 옵션의 비용과 시간을 totals에 반영하고 complete 가능 상태로 이동시킵니다.',
+      visual: '⏱️',
+    },
+  },
+  complete: {
+    step: '8) Complete Checkout',
+    customer: {
+      title: '결제 완료 및 주문 확정',
+      description:
+        '고객은 결제를 마치고 주문 번호를 받습니다. 이후 배송 상태를 추적할 수 있습니다.',
+      visual: '✅',
+    },
+    merchant: {
+      title: 'Order 생성/연동',
+      description:
+        '상점은 주문 객체를 생성하고 checkout 상태를 완료로 전환한 뒤 후속 webhook 연동을 시작합니다.',
+      visual: '📨',
+    },
+  },
+  'refresh-checkout': {
+    step: 'Checkout 상태 재조회',
+    customer: {
+      title: '진행 상태 확인',
+      description: '고객 관점에서 최신 체크아웃 상태를 새로고침해 변화를 바로 확인합니다.',
+      visual: '🔄',
+    },
+    merchant: {
+      title: '세션 상태 검증',
+      description: '상점은 저장된 세션 데이터와 현재 응답이 일치하는지 점검합니다.',
+      visual: '🧪',
+    },
+  },
+  'refresh-order': {
+    step: 'Order 상태 재조회',
+    customer: {
+      title: '주문 추적',
+      description:
+        '고객은 주문이 정상 생성됐는지, 배송 이벤트가 반영됐는지 최신 상태를 확인합니다.',
+      visual: '📦',
+    },
+    merchant: {
+      title: '주문 무결성 확인',
+      description:
+        '상점은 order 이벤트 누락 없이 저장됐는지 운영 관점에서 재검증합니다.',
+      visual: '🛠️',
+    },
+  },
+  simulate: {
+    step: '배송 시뮬레이션',
+    customer: {
+      title: '배송 이벤트 체감',
+      description:
+        '고객 입장에서는 배송 진행 이벤트가 생기며 주문 상태가 다음 단계로 이동합니다.',
+      visual: '🚴',
+    },
+    merchant: {
+      title: '테스트 이벤트 주입',
+      description:
+        '상점은 Simulation Secret으로 테스트 이벤트를 넣어 운영 시나리오를 빠르게 재현합니다.',
+      visual: '🧪',
+    },
+  },
+  cancel: {
+    step: '체크아웃 취소',
+    customer: {
+      title: '주문 중단',
+      description: '고객은 결제 전 체크아웃을 취소해 주문 흐름을 중단할 수 있습니다.',
+      visual: '🛑',
+    },
+    merchant: {
+      title: '세션 종료 처리',
+      description: '상점은 취소 상태를 저장하고 더 이상 변경되지 않도록 세션을 잠급니다.',
+      visual: '🔒',
+    },
+  },
+};
 
 function asRecord(value: JsonValue | undefined | null): Record<string, JsonValue> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -84,6 +302,7 @@ function getLineItems(checkout: Record<string, JsonValue>): Array<Record<string,
 
 function buildBaseUpdatePayload(
   checkout: Record<string, JsonValue>,
+  capabilityDomain: string,
 ): Record<string, JsonValue> | null {
   const checkoutId = checkout.id;
   const currency = checkout.currency;
@@ -112,6 +331,7 @@ function buildBaseUpdatePayload(
     currency,
     payment: normalizePayment(checkout.payment),
     line_items: baseLineItems,
+    ucp: buildUcpPayload(capabilityDomain),
   };
 }
 
@@ -137,26 +357,72 @@ function getTotal(checkout: Record<string, JsonValue> | null): number | null {
   return typeof amount === 'number' ? amount : null;
 }
 
-function JsonPane({title, data}: {title: string; data: JsonValue | null}) {
-  return (
-    <article className="json-pane">
-      <header>{title}</header>
-      <pre>{data ? JSON.stringify(data, null, 2) : '아직 데이터가 없습니다.'}</pre>
-    </article>
-  );
+function normalizeDomain(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  const withScheme = /^https?:\/\//iu.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    return new URL(withScheme).host;
+  } catch {
+    return trimmed
+      .replace(/^https?:\/\//iu, '')
+      .replace(/\/.*$/u, '')
+      .replace(/\/+$/u, '');
+  }
+}
+
+function buildDomainUrl(domain: string, path: string): string {
+  const normalized = normalizeDomain(domain);
+  if (!normalized) {
+    return '';
+  }
+  return `https://${normalized}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+function buildDomainCapability(domain: string): DomainCapability {
+  const normalizedDomain = normalizeDomain(domain) || DEFAULT_CAPABILITY_DOMAIN;
+  return {
+    name: `${normalizedDomain}.delivery`,
+    version: '2026-01-11',
+    extends: 'dev.ucp.shopping.fulfillment',
+    spec: buildDomainUrl(normalizedDomain, '/ucp/specs/food-delivery'),
+    schema: buildDomainUrl(
+      normalizedDomain,
+      '/ucp/schemas/2026-01-11/capability.food_delivery.schema.json',
+    ),
+  };
+}
+
+function buildUcpPayload(domain: string): Record<string, JsonValue> {
+  return {
+    version: '2026-01-11',
+    capabilities: [buildDomainCapability(domain) as unknown as JsonValue],
+  };
+}
+
+function getSceneByAction(actionId: string | null): DynamicScene {
+  if (!actionId) {
+    return DEFAULT_SCENE;
+  }
+  return SCENE_BY_ACTION_ID[actionId] ?? DEFAULT_SCENE;
 }
 
 export default function App() {
   const [apiBaseUrl, setApiBaseUrl] = useState(DEFAULT_API_BASE_URL);
-  const [simulationSecret, setSimulationSecret] = useState('super-secret-sim-key');
+  const [capabilityDomain, setCapabilityDomain] = useState(DEFAULT_CAPABILITY_DOMAIN);
+  const [simulationSecret, setSimulationSecret] = useState(DEFAULT_SIMULATION_SECRET);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [activeSceneActionId, setActiveSceneActionId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
 
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const [openedLogId, setOpenedLogId] = useState<string | null>(null);
   const [discovery, setDiscovery] = useState<JsonValue | null>(null);
   const [checkout, setCheckout] = useState<Record<string, JsonValue> | null>(null);
   const [order, setOrder] = useState<Record<string, JsonValue> | null>(null);
-  const [lastResponse, setLastResponse] = useState<JsonValue | null>(null);
 
   const checkoutId =
     checkout && typeof checkout.id === 'string' ? checkout.id : null;
@@ -195,6 +461,7 @@ export default function App() {
     status: number,
     ok: boolean,
     note: string,
+    detail: JsonValue,
   ): void => {
     const entry: ActivityEntry = {
       id: crypto.randomUUID(),
@@ -203,6 +470,7 @@ export default function App() {
       status,
       ok,
       note,
+      detail,
     };
 
     setActivity((previous) => [entry, ...previous].slice(0, 60));
@@ -217,6 +485,7 @@ export default function App() {
     extraHeaders?: Record<string, string>,
   ): Promise<ApiResult | null> => {
     setBusyActionId(actionId);
+    setActiveSceneActionId(actionId);
     setErrorMessage('');
 
     const url = `${apiBaseUrl.replace(/\/$/u, '')}${path}`;
@@ -231,7 +500,9 @@ export default function App() {
     }
 
     if (!headers['UCP-Agent']) {
-      headers['UCP-Agent'] = 'profile="https://agent.example/profile"';
+      const profileUrl =
+        buildDomainUrl(capabilityDomain, '/agent/profile') || 'https://agent.example/profile';
+      headers['UCP-Agent'] = `profile="${profileUrl}"`;
     }
 
     if (body) {
@@ -253,8 +524,13 @@ export default function App() {
         body: parsed,
       };
 
-      setLastResponse(parsed);
-      pushActivity(actionLabel, response.status, response.ok, response.ok ? 'OK' : '실패');
+      pushActivity(
+        actionLabel,
+        response.status,
+        response.ok,
+        response.ok ? 'OK' : '실패',
+        parsed,
+      );
 
       if (!response.ok) {
         setErrorMessage(`${actionLabel} 실패 (${response.status})`);
@@ -264,7 +540,7 @@ export default function App() {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setErrorMessage(`${actionLabel} 네트워크 오류: ${message}`);
-      pushActivity(actionLabel, 0, false, message);
+      pushActivity(actionLabel, 0, false, message, {error: message});
       return null;
     } finally {
       setBusyActionId(null);
@@ -272,7 +548,11 @@ export default function App() {
   };
 
   const discover = async (): Promise<void> => {
-    const result = await callApi('discover', 'Discovery', 'GET', '/.well-known/ucp');
+    const normalizedDomain = normalizeDomain(capabilityDomain);
+    const path = normalizedDomain
+      ? `/.well-known/ucp?domain=${encodeURIComponent(normalizedDomain)}`
+      : '/.well-known/ucp';
+    const result = await callApi('discover', 'Discovery', 'GET', path);
     if (result?.ok) {
       setDiscovery(result.body);
     }
@@ -302,6 +582,7 @@ export default function App() {
         full_name: 'John Doe',
         email: 'john.doe@example.com',
       },
+      ucp: buildUcpPayload(capabilityDomain),
     };
 
     const result = await callApi(
@@ -323,7 +604,7 @@ export default function App() {
       return;
     }
 
-    const base = buildBaseUpdatePayload(checkout);
+    const base = buildBaseUpdatePayload(checkout, capabilityDomain);
     if (!base) {
       setErrorMessage('체크아웃 데이터가 유효하지 않습니다.');
       return;
@@ -375,7 +656,7 @@ export default function App() {
       return;
     }
 
-    const base = buildBaseUpdatePayload(checkout);
+    const base = buildBaseUpdatePayload(checkout, capabilityDomain);
     if (!base) {
       setErrorMessage('체크아웃 데이터가 유효하지 않습니다.');
       return;
@@ -407,7 +688,7 @@ export default function App() {
       return;
     }
 
-    const base = buildBaseUpdatePayload(checkout);
+    const base = buildBaseUpdatePayload(checkout, capabilityDomain);
     if (!base) {
       setErrorMessage('체크아웃 데이터가 유효하지 않습니다.');
       return;
@@ -439,7 +720,7 @@ export default function App() {
       return;
     }
 
-    const base = buildBaseUpdatePayload(checkout);
+    const base = buildBaseUpdatePayload(checkout, capabilityDomain);
     if (!base) {
       setErrorMessage('체크아웃 데이터가 유효하지 않습니다.');
       return;
@@ -491,7 +772,7 @@ export default function App() {
       return;
     }
 
-    const base = buildBaseUpdatePayload(checkout);
+    const base = buildBaseUpdatePayload(checkout, capabilityDomain);
     if (!base) {
       setErrorMessage('체크아웃 데이터가 유효하지 않습니다.');
       return;
@@ -672,7 +953,42 @@ export default function App() {
     }
   };
 
+  const openWellKnownPopup = (): void => {
+    const normalizedDomain = normalizeDomain(capabilityDomain);
+    const query = normalizedDomain ? `?domain=${encodeURIComponent(normalizedDomain)}` : '';
+    const url = `${apiBaseUrl.replace(/\/$/u, '')}/.well-known/ucp${query}`;
+    const popup = window.open(
+      url,
+      'ucp-well-known',
+      'width=980,height=760,menubar=no,toolbar=no,location=yes,status=yes,resizable=yes,scrollbars=yes',
+    );
+    if (!popup) {
+      setErrorMessage('팝업이 차단되었습니다. 브라우저에서 팝업 허용 후 다시 시도하세요.');
+    }
+  };
+
+  const resetAllData = (): void => {
+    if (busyActionId) {
+      setErrorMessage('요청 실행 중에는 초기화할 수 없습니다.');
+      return;
+    }
+
+    setApiBaseUrl(DEFAULT_API_BASE_URL);
+    setCapabilityDomain(DEFAULT_CAPABILITY_DOMAIN);
+    setSimulationSecret(DEFAULT_SIMULATION_SECRET);
+    setErrorMessage('');
+    setActivity([]);
+    setOpenedLogId(null);
+    setDiscovery(null);
+    setCheckout(null);
+    setOrder(null);
+    setActiveSceneActionId(null);
+  };
+
   const actionDisabled = busyActionId !== null;
+  const latestActivity = activity[0] ?? null;
+  const historyActivities = activity.slice(1);
+  const activeScene = getSceneByAction(activeSceneActionId);
 
   const actions: DashboardAction[] = [
     {
@@ -764,12 +1080,55 @@ export default function App() {
   return (
     <main className="page">
       <header className="hero">
-        <p className="chip">UCP FLOW</p>
+        <div className="hero-head">
+          <p className="chip">UCP FLOW</p>
+          <div className="hero-options">
+            <button className="option-btn" type="button" onClick={openWellKnownPopup}>
+              OPEN .WELL-KNOWN/UCP
+            </button>
+            <button
+              className="option-btn danger"
+              type="button"
+              onClick={resetAllData}
+              disabled={actionDisabled}
+            >
+              RESET DATA
+            </button>
+          </div>
+        </div>
         <h1>Flower Shop Action Dashboard</h1>
         <p className="subtitle">
-          버튼으로 UCP 액션을 실행하고, 상태와 API 응답을 한 화면에서 확인합니다.
+          버튼으로 UCP 액션을 실행하고, 단계별 고객/상점 관점 스토리를 함께 확인합니다.
         </p>
       </header>
+
+      <section className="perspective-strip">
+        <div className="story-head">
+          <p className="story-chip">STEP STORYBOARD</p>
+          <h2>{activeScene.step}</h2>
+          <small>{busyActionId ? '현재 요청 실행 중' : '마지막 실행 단계 기준'}</small>
+        </div>
+        <article className="perspective-card customer">
+          <div className="perspective-head">
+            <p className="perspective-chip">CUSTOMER VIEW</p>
+            <h2>{activeScene.customer.title}</h2>
+          </div>
+          <div className="perspective-visual" aria-hidden="true">
+            {activeScene.customer.visual}
+          </div>
+          <p className="perspective-copy">{activeScene.customer.description}</p>
+        </article>
+        <article className="perspective-card merchant">
+          <div className="perspective-head">
+            <p className="perspective-chip">MERCHANT VIEW</p>
+            <h2>{activeScene.merchant.title}</h2>
+          </div>
+          <div className="perspective-visual" aria-hidden="true">
+            {activeScene.merchant.visual}
+          </div>
+          <p className="perspective-copy">{activeScene.merchant.description}</p>
+        </article>
+      </section>
 
       <section className="top-cards">
         <article>
@@ -801,6 +1160,14 @@ export default function App() {
             />
           </label>
           <label>
+            Capability Domain
+            <input
+              value={capabilityDomain}
+              onChange={(event) => setCapabilityDomain(event.target.value)}
+              placeholder="food.devpig.net"
+            />
+          </label>
+          <label>
             Simulation Secret
             <input
               value={simulationSecret}
@@ -829,26 +1196,48 @@ export default function App() {
 
         <section className="panel log-panel">
           <h3>실행 로그</h3>
-          <div className="log-table">
-            {activity.length === 0 && <p className="empty">아직 로그가 없습니다.</p>}
-            {activity.map((entry) => (
-              <div key={entry.id} className="log-row">
-                <span>{entry.at}</span>
-                <span>{entry.action}</span>
-                <span className={entry.ok ? 'ok' : 'fail'}>
-                  {entry.status === 0 ? 'ERR' : entry.status}
+          {!latestActivity && <p className="empty">아직 로그가 없습니다.</p>}
+          {latestActivity && (
+            <article className="latest-log">
+              <div className="latest-log-head">
+                <strong>{latestActivity.action}</strong>
+                <span>{latestActivity.at}</span>
+                <span className={latestActivity.ok ? 'ok' : 'fail'}>
+                  {latestActivity.status === 0 ? 'ERR' : latestActivity.status}
                 </span>
-                <span>{entry.note}</span>
               </div>
-            ))}
-          </div>
-        </section>
+              <p className="latest-log-note">{latestActivity.note}</p>
+              <pre>{JSON.stringify(latestActivity.detail, null, 2)}</pre>
+            </article>
+          )}
 
-        <section className="panel json-grid">
-          <JsonPane title="Discovery Response" data={discovery} />
-          <JsonPane title="Checkout Response" data={checkout} />
-          <JsonPane title="Order Response" data={order} />
-          <JsonPane title="Last Raw Response" data={lastResponse} />
+          {historyActivities.length > 0 && (
+            <div className="log-table">
+              {historyActivities.map((entry) => {
+                const opened = openedLogId === entry.id;
+                return (
+                  <div key={entry.id} className="log-row">
+                    <div className="log-row-summary">
+                      <span>{entry.at}</span>
+                      <span>{entry.action}</span>
+                      <span className={entry.ok ? 'ok' : 'fail'}>
+                        {entry.status === 0 ? 'ERR' : entry.status}
+                      </span>
+                      <span>{entry.note}</span>
+                    </div>
+                    <button
+                      className="view-log-btn"
+                      onClick={() => setOpenedLogId(opened ? null : entry.id)}
+                      type="button"
+                    >
+                      VIEW LOG
+                    </button>
+                    {opened && <pre className="log-detail">{JSON.stringify(entry.detail, null, 2)}</pre>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </section>
     </main>

@@ -10,10 +10,42 @@
 
 import { Router } from 'express';
 
+const DEFAULT_CAPABILITY_DOMAIN = 'food.devpig.net';
+
+function normalizeDomain(raw: string | undefined): string {
+  if (!raw) {
+    return DEFAULT_CAPABILITY_DOMAIN;
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return DEFAULT_CAPABILITY_DOMAIN;
+  }
+
+  const withScheme = /^https?:\/\//iu.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    return new URL(withScheme).host || DEFAULT_CAPABILITY_DOMAIN;
+  } catch {
+    const sanitized = trimmed
+      .replace(/^https?:\/\//iu, '')
+      .replace(/\/.*$/u, '')
+      .replace(/\/+$/u, '');
+    return sanitized || DEFAULT_CAPABILITY_DOMAIN;
+  }
+}
+
+function buildDomainUrl(domain: string, path: string): string {
+  return `https://${domain}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export function createDiscoveryRouter(serverVersion: string, port: number): Router {
   const router = Router();
 
-  router.get('/.well-known/ucp', (_req, res) => {
+  router.get('/.well-known/ucp', (req, res) => {
+    const domainInput =
+      typeof req.query.domain === 'string' ? req.query.domain : undefined;
+    const capabilityDomain = normalizeDomain(domainInput);
+
     res.status(200).json({
       ucp: {
         version: serverVersion,
@@ -55,11 +87,13 @@ export function createDiscoveryRouter(serverVersion: string, port: number): Rout
             extends: 'dev.ucp.shopping.checkout',
           },
           {
-            name: 'food.devpig.net.delivery',
+            name: `${capabilityDomain}.delivery`,
             version: serverVersion,
-            spec: 'https://food.devpig.net/ucp/specs/food-delivery',
-            schema:
-              'https://food.devpig.net/ucp/schemas/2026-01-11/capability.food_delivery.schema.json',
+            spec: buildDomainUrl(capabilityDomain, '/ucp/specs/food-delivery'),
+            schema: buildDomainUrl(
+              capabilityDomain,
+              '/ucp/schemas/2026-01-11/capability.food_delivery.schema.json',
+            ),
             extends: 'dev.ucp.shopping.fulfillment',
             config: {
               tenant_id: 'devpig-prod',
