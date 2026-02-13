@@ -42,4 +42,3 @@ UCP(Universal Commerce Protocol) 샘플을 Node.js 기반으로 재구성한 실
 상세 문서는 아래 파일을 참고하세요.
 
 - `/Users/wonho/develop/UcpTest/rest/nodejs/README.md`
-
